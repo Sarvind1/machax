@@ -39,17 +39,16 @@ function assertInteger(name: string, n: number) {
   if (!Number.isInteger(n)) throw new Error(`credits: ${name} must be an integer, got ${n}`);
 }
 
-// Shared by grantPurchase, adjust and pay.ts: apply a signed amount once per
-// ledger ref. Needs the credits row (see ensureRow).
+// Apply a signed amount once per ledger ref. Needs the credits row (see ensureRow).
 export async function applyOnce(
   ctx: MutationCtx,
   args: { uid: string; amountMicros: number; ref: string; meta?: unknown },
-  kind: "purchase" | "adjust"
+  kind: "purchase" | "adjust" | "day2_topup"
 ) {
   assertInteger("amountMicros", args.amountMicros);
   if (args.amountMicros === 0) throw new Error("credits: amountMicros must be non-zero");
-  if (kind === "purchase" && args.amountMicros < 0) {
-    throw new Error("credits: purchase amountMicros must be positive");
+  if (kind !== "adjust" && args.amountMicros < 0) {
+    throw new Error(`credits: ${kind} amountMicros must be positive`);
   }
   const row = await requireRow(ctx, args.uid);
   const dup = await ctx.db

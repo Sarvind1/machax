@@ -47,9 +47,10 @@ export interface SpeakerSelectionResult {
   >;
 }
 
-/** Escape special regex characters from a literal string (T-gzz-01 defense-in-depth). */
-function escapeRegExp(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Match the exact character name regardless of case. */
+export function friendNamePattern(name: string, flags = "i"): RegExp {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`\\b${escaped}\\b`, flags);
 }
 
 /**
@@ -87,8 +88,7 @@ export function selectSpeakers(input: SpeakerSelectionInput): SpeakerSelectionRe
     const pRespond = talkativeness * topicFit;
 
     // HARD trigger — word-boundary, case-insensitive match on friend's name
-    const namePattern = new RegExp(`\\b${escapeRegExp(friend.name)}\\b`, "i");
-    const isMentioned = namePattern.test(userMessage);
+    const isMentioned = friendNamePattern(friend.name).test(userMessage);
 
     if (isMentioned) {
       mentioned.push(id);

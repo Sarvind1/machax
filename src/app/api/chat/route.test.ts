@@ -242,7 +242,9 @@ describe("POST /api/chat", () => {
     const ev = await events(res);
 
     expect(ev.some((e) => "summary" in e)).toBe(false);
-    expect(callsTo("conversations:beginStoryTurn")[0][1]).toEqual({ conversationId: "c1", username: "alice", startTurns: 2 });
+    expect(callsTo("conversations:beginStoryTurn")[0][1]).toEqual({
+      conversationId: "c1", username: "alice", uid: "u1", startTurns: 2,
+    });
     expect(orchestrateChat.mock.calls[0][0]).toMatchObject({
       story: { userTurns: 4, summary: "Arjun owes Rhea 15k." },
       history: [{ from: "user", text: "a" }, { from: "a", text: "b", replyTo: "user" }],

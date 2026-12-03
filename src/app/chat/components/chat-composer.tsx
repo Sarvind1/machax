@@ -6,6 +6,7 @@ import { MAX_MESSAGE_CHARS } from "@/lib/chat-limits";
 interface ChatComposerProps {
   value: string;
   onChange: (value: string) => void;
+  onCompositionStart?: () => void;
   onSubmit: () => void;
   disabled: boolean;
   placeholder?: string;
@@ -14,6 +15,7 @@ interface ChatComposerProps {
 export default function ChatComposer({
   value,
   onChange,
+  onCompositionStart,
   onSubmit,
   disabled,
   placeholder = "clap back...",
@@ -50,6 +52,7 @@ export default function ChatComposer({
         ref={textareaRef}
         value={value}
         onChange={handleChange}
+        onCompositionStart={onCompositionStart}
         onKeyDown={handleKeyDown}
         placeholder={placeholder}
         disabled={disabled}

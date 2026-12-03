@@ -1,7 +1,7 @@
 // The app user cached in localStorage["machax-user"] after a Firebase session
 // bootstrap. Kept free of Firebase imports so light pages can read it cheaply.
 
-export type StoredUser = { username: string; name?: string; uid: string };
+export type StoredUser = { username: string; name?: string; uid: string; signedInAt?: number };
 
 const KEY = "machax-user";
 

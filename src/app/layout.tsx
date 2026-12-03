@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Anton, Bricolage_Grotesque, Fraunces, Caveat, JetBrains_Mono } from "next/font/google";
 import ConvexClientProvider from "./convex-provider";
 import AnalyticsTracker from "./analytics-tracker";
+import Day2PushNavigation from "./day2-push-navigation";
 import { AndroidBackHandler } from "./back-button";
 import { StructuredData } from "@/components/structured-data";
 import "./globals.css";
@@ -88,7 +89,9 @@ export default function RootLayout({
         />
         <AnalyticsTracker />
         <AndroidBackHandler />
-        <ConvexClientProvider>{children}</ConvexClientProvider>
+        <ConvexClientProvider>
+          <Day2PushNavigation>{children}</Day2PushNavigation>
+        </ConvexClientProvider>
       </body>
     </html>
   );

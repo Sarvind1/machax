@@ -1,5 +1,6 @@
 import { internalMutation, mutation, query } from "./_generated/server";
 import { v } from "convex/values";
+import { recordDay2Activity } from "./lib/day2";
 
 export const create = mutation({
   args: {
@@ -48,13 +49,14 @@ export const get = query({
 // stored "story so far". null when the chat isn't this user's (or isn't found).
 // startTurns seeds the count for chats from before it was kept.
 export const beginStoryTurn = internalMutation({
-  args: { conversationId: v.string(), username: v.string(), startTurns: v.number() },
-  handler: async (ctx, { conversationId, username, startTurns }) => {
+  args: { conversationId: v.string(), username: v.string(), startTurns: v.number(), uid: v.optional(v.string()) },
+  handler: async (ctx, { conversationId, username, startTurns, uid }) => {
     const id = ctx.db.normalizeId("conversations", conversationId);
     const conversation = id ? await ctx.db.get(id) : null;
     if (!id || !conversation || (conversation.username && conversation.username !== username)) return null;
     const userTurns = conversation.userTurns === undefined ? startTurns : conversation.userTurns + 1;
     await ctx.db.patch(id, { userTurns });
+    if (uid && conversation.username === username) await recordDay2Activity(ctx, uid, id);
     return { userTurns, storySummary: conversation.storySummary ?? null, storyVibe: conversation.storyVibe ?? null };
   },
 });

@@ -163,6 +163,11 @@ export const deleteByUid = internalMutation({
       .first();
     if (user) await deleteUserData(ctx, user);
 
+    for (const table of ["day2Tokens", "day2Activity", "day2PermissionAsks", "day2Pushes"] as const) {
+      const rows = await ctx.db.query(table).withIndex("by_uid", (q) => q.eq("uid", uid)).collect();
+      for (const row of rows) await ctx.db.delete(row._id);
+    }
+
     const credits = await ctx.db
       .query("credits")
       .withIndex("by_uid", (q) => q.eq("uid", uid))

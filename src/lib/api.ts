@@ -50,6 +50,6 @@ export async function bootstrapSession(guestId?: string | null): Promise<Session
   if (res.status === 401) throw new AuthRequired();
   if (!res.ok) throw new Error(`session bootstrap failed: ${res.status}`);
   const body = (await res.json()) as SessionResult;
-  setStoredUser({ username: body.username, name: body.name ?? body.username, uid: body.uid });
+  setStoredUser({ username: body.username, name: body.name ?? body.username, uid: body.uid, signedInAt: Date.now() });
   return body;
 }

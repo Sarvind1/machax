@@ -87,3 +87,11 @@ npx tsx scripts/measure-message-cost.ts
 ```
 
 It sends 5 starter messages with the real Anthropic provider and prints each message's cost, the median, the mean, and a ready line `DEFAULT_MESSAGE_COST_MICROS=<mean>` to paste into the env. The 3-friend pod is picked once and reused for all 5 messages so runs are comparable; the first line names it. A message that takes over 2 minutes is marked incomplete and left out of the mean. It warns when a message got fewer than 3 replies or cost under a fifth of the median, since those skew the mean. It needs `ANTHROPIC_API_KEY` in `.env.local`, spends real credit, and takes several minutes.
+
+## Android day-2 notifications
+
+1. Enable the FCM HTTP v1 API for the Android app's Firebase project. Use a service account in that project with permission to send FCM messages. Set `DAY2_FIREBASE_SERVICE_ACCOUNT` to the service account JSON in the Convex deployment environment. The 15-minute cron leaves due chats untouched while this variable is absent.
+2. Set `DAY2_OPENER_ORIGIN` in Convex to the deployed Next.js origin, such as `https://machax.xyz`. Set the same random `DAY2_OPENER_SECRET` in Convex and Vercel. Personalized openers use the existing Next.js model provider. When it is unavailable, those variants use a fixed question.
+3. Deploy Convex and Next.js, then build Android 1.10 (version code 12). On a test device, try a notification tap from both a running app and a cold start. Check that the original chat opens with the greeting and that typing during the four-second window cancels the opener.
+
+Use `day2Pushes` for delivery and conversion counts. Count rows with `sentAt` as sent. A conversion has `firstUserMessageAt` within 600,000 ms after `openedAt`. Permission variants and outcomes are in `day2PermissionAsks`.

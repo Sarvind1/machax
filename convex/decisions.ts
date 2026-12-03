@@ -1,5 +1,6 @@
 import { internalMutation, mutation, query } from "./_generated/server";
 import { v } from "convex/values";
+import { hasPendingDay2Push } from "./lib/day2";
 
 export const upsert = mutation({
   args: {
@@ -139,6 +140,8 @@ export const select = mutation({
 export const claimFollowUp = internalMutation({
   args: { username: v.string(), minAgeMs: v.number() },
   handler: async (ctx, { username, minAgeMs }) => {
+    const user = await ctx.db.query("users").withIndex("by_username", (q) => q.eq("username", username)).first();
+    if (user?.firebaseUid && await hasPendingDay2Push(ctx, user.firebaseUid)) return null;
     const now = Date.now();
     const conversations = await ctx.db
       .query("conversations")

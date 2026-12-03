@@ -57,6 +57,10 @@ describe("messagesLeft", () => {
   it("is 0 for a negative balance", () => {
     expect(messagesLeft(-5, 150_000)).toBe(0);
   });
+
+  it("allows one message when the day-2 grant is below the estimated cost", () => {
+    expect(messagesLeft(30_000, 31_563)).toBe(1);
+  });
 });
 
 describe("avgCostMicros", () => {

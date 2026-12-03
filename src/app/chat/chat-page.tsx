@@ -11,6 +11,11 @@ import { signOut } from "@/lib/firebase";
 import type { CreditSummary } from "@/lib/credits";
 import { MAX_HISTORY_ENTRIES, MAX_POD_SIZE, type ChatHistoryEntry } from "@/lib/chat-limits";
 import { logEvent } from "@/lib/analytics";
+import { day2Request, type PushLanding } from "@/lib/day2-push-client";
+import { useDay2PushNavigation } from "../day2-push-navigation";
+import { useDay2Permission } from "./use-day2-permission";
+import { useDay2Opener } from "./use-day2-opener";
+import Day2PermissionCard from "./components/day2-permission-card";
 import { logAchievementUnlocked, logFirstDilemmaPosted } from "@/lib/meta-events";
 import { GUEST_TYPED_LIMIT, isExamplePrompt, type GuestUsage } from "@/lib/guest-limits";
 import {
@@ -35,7 +40,7 @@ function useSafeQuery<T>(query: any, args?: any): T | null {
     return null;
   }
 }
-import type { Id } from "../../../convex/_generated/dataModel";
+import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import type { ChatMessage as ChatMessageType, Decision } from "@/lib/types";
 import { mediaOf } from "@/lib/chat-media";
 import { FRIENDS, FRIENDS_BY_ID, STARTERS, type Friend } from "@/lib/friends";
@@ -229,6 +234,14 @@ export default function ChatPage() {
   const [voteSheetOpen, setVoteSheetOpen] = useState(false);
   const [pod, setPod] = useState<Friend[]>([]);
   const [input, setInput] = useState("");
+  const inputRef = useRef("");
+  useEffect(() => { inputRef.current = input; }, [input]);
+  const { cancelOpener, queueOpener } = useDay2Opener(activeConversation, messages);
+  const onComposerChange = useCallback((value: string) => {
+    if (value.length > 0) cancelOpener();
+    inputRef.current = value;
+    setInput(value);
+  }, [cancelOpener]);
   // Home: the group the user picked by hand (null = guess from the text).
   const [groupPick, setGroupPick] = useState<GroupKey | null>(null);
   // Open chat: the group it was asked to (null when unknown, e.g. old chats).
@@ -361,10 +374,19 @@ export default function ChatPage() {
   const createReport = useMutation(api.reports.create);
 
   // Load messages from Convex when conversation changes
-  const convexMessages = useSafeQuery<any[]>(
+  const convexMessages = useSafeQuery<Doc<"messages">[]>(
     api.messages.list,
     activeConversation && settingsUsername ? { conversationId: activeConversation, username: settingsUsername } : "skip"
   );
+  const latestUserMessageAt = convexMessages?.findLast((message) => message.from === "user" && message.conversationId === activeConversation)?.timestamp;
+  const permissionCard = useDay2Permission({
+    username: isAuthed ? accountUsername : null,
+    conversationId: activeConversation,
+    latestUserMessageAt,
+    isLoading,
+  });
+  const permissionFriend = permissionCard.ask ? FRIENDS_BY_ID[permissionCard.ask.friendId] : undefined;
+
   const convexDecision = useSafeQuery<any>(
     api.decisions.get,
     activeConversation && settingsUsername ? { conversationId: activeConversation, username: settingsUsername } : "skip"
@@ -404,27 +426,35 @@ export default function ChatPage() {
   // On open (signed in or guest): if an earlier pick is due a "so... did you do it?",
   // the server adds that friend message and we open that chat. Once per open.
   const followUpCheckedRef = useRef(false);
+  const { ready: pushNavigationReady, tap: pushTap, clearTap } = useDay2PushNavigation();
+  const [pushLanding, setPushLanding] = useState<PushLanding | null>(null);
+  const pushChatLoading = pushLanding?.conversationId === activeConversation
+    && !messages.some((message) => message.id === pushLanding.pingMessageId);
   // Set when a chat is opened for its follow-up: jump to the newest message once it loads.
   const scrollToEndRef = useRef(false);
   useEffect(() => {
     if ((!accountUsername && !guestId) || followUpCheckedRef.current) return;
-    followUpCheckedRef.current = true;
-    (async () => {
+    if (accountUsername && (!pushNavigationReady || pushTap)) return;
+    const controller = new AbortController();
+    void Promise.resolve().then(async () => {
+      if (controller.signal.aborted) return;
+      followUpCheckedRef.current = true;
       try {
         const res = guestId
           ? await guestFetch("/api/follow-up", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ guestId }),
+              signal: controller.signal,
             })
-          : await authedFetch("/api/follow-up", { method: "POST" });
+          : await authedFetch("/api/follow-up", { method: "POST", signal: controller.signal });
         if (!res.ok) return;
         const body = (await res.json()) as {
           followUp: { conversationId: string; podFriendIds: string[] } | null;
         };
         const f = body.followUp;
         // Don't pull the user out of a chat they already started.
-        if (!f || activeConversationRef.current || isStreamingRef.current) return;
+        if (controller.signal.aborted || !f || activeConversationRef.current || isStreamingRef.current) return;
         scrollToEndRef.current = true;
         setActiveConversation(f.conversationId as ConversationId);
         setPod(f.podFriendIds.map((id) => FRIENDS_BY_ID[id]).filter(Boolean));
@@ -432,8 +462,9 @@ export default function ChatPage() {
       } catch {
         // No follow-up this time.
       }
-    })();
-  }, [accountUsername, guestId]);
+    });
+    return () => controller.abort();
+  }, [accountUsername, guestId, pushNavigationReady, pushTap]);
 
   // Stick to the newest message (replies, vote card, GIFs) unless the user
   // scrolled up to read. Sending a message, or opening a chat, jumps back down.
@@ -891,7 +922,8 @@ export default function ChatPage() {
   // Sends `raw` (the composer text, or a tapped chip).
   const submitText = useCallback(async (raw: string) => {
     const text = raw.trim();
-    if (!text || creatingRef.current) return;
+    if (!text || creatingRef.current || pushChatLoading) return;
+    cancelOpener();
     // Sent while friends are still replying: cut that round off; the new round
     // gets everything said so far plus this message, so friends react to it.
     const interrupting = isLoading;
@@ -1073,11 +1105,13 @@ export default function ChatPage() {
         setTypingAgents([]);
       }
     }
-  }, [isLoading, activeConversation, pod, messages, createConversation, sendMessage, streamChat, sessionModes, sessionPacing, sessionEnergy, userSettings, settingsUsername, credits, guest, promptSignIn, groupPick]);
+  }, [isLoading, activeConversation, pod, messages, createConversation, sendMessage, streamChat, sessionModes, sessionPacing, sessionEnergy, userSettings, settingsUsername, credits, guest, promptSignIn, groupPick, cancelOpener, pushChatLoading]);
 
   const handleSubmit = useCallback(() => submitText(input), [submitText, input]);
 
-  const handleNewChat = () => {
+  const handleNewChat = useCallback(() => {
+    cancelOpener();
+    setPushLanding(null);
     // Leaving mid-round: stop that round so its replies don't land in the new chat.
     roundRef.current++;
     abortRef.current?.abort();
@@ -1102,7 +1136,7 @@ export default function ChatPage() {
     setCreating(false);
     setChatGroup(null);
     setGroupPick(null);
-  };
+  }, [cancelOpener]);
 
   // Android back inside chat: close an open sheet or panel first, then leave the
   // open conversation for the chat home. On the home screen back closes the app.
@@ -1135,7 +1169,9 @@ export default function ChatPage() {
     [],
   );
 
-  const handleLoadConversation = (convoId: ConversationId, convo: { podFriendIds: string[]; tag?: string }) => {
+  const handleLoadConversation = useCallback((convoId: ConversationId, convo: { podFriendIds: string[]; tag?: string }) => {
+    cancelOpener();
+    setPushLanding(null);
     setMorph(null);
     setActiveConversation(convoId);
     setChatGroup(groupFromTag(convo.tag));
@@ -1143,7 +1179,47 @@ export default function ChatPage() {
     setDecision(null);
     setCardTeaser(false);
     setVoteSheetOpen(false);
-  };
+  }, [cancelOpener]);
+
+  useEffect(() => {
+    if (!pushTap || !isAuthed || !accountUsername) return;
+    const controller = new AbortController();
+    const load = async () => {
+      try {
+        const { landing } = await day2Request("open", { pushId: pushTap.pushId }, controller.signal);
+        if (controller.signal.aborted || !landing) return;
+        followUpCheckedRef.current = true;
+        const draft = inputRef.current;
+        if (activeConversationRef.current !== landing.conversationId) {
+          handleNewChat();
+          handleLoadConversation(landing.conversationId as ConversationId, landing);
+          setInput(draft);
+        } else {
+          cancelOpener();
+          pinToBottom();
+        }
+        setPastOpen(false);
+        setAccountOpen(false);
+        setRechargeOpen(false);
+        setVoteSheetOpen(false);
+        setMoodOpen(false);
+        scrollToEndRef.current = true;
+        setPushLanding(landing);
+        setCredits(null); // The push may have added credit while the app was backgrounded.
+        if (landing.canOpen && !draft) queueOpener({ ...landing, pushId: pushTap.pushId });
+        logEvent("day2_push_opened", { variant: landing.variant });
+        void authedFetch("/api/credits").then(async (response) => {
+          if (response.ok && !leavingRef.current) setCredits((await response.json()) as CreditSummary);
+        }).catch(() => {});
+      } catch (error) {
+        if (!controller.signal.aborted) console.warn("Could not open day-2 notification:", error);
+      } finally {
+        if (!controller.signal.aborted) clearTap(pushTap);
+      }
+    };
+    void load();
+    return () => controller.abort();
+  }, [pushTap, isAuthed, accountUsername, clearTap, handleLoadConversation, handleNewChat, queueOpener, cancelOpener, pinToBottom]);
 
   // Opening the vote card: if the latest round has a teaser, make the card now
   // (one cheap call); otherwise the card already made is shown, no model call.
@@ -1182,6 +1258,7 @@ export default function ChatPage() {
     if (isLoading || isCardStale(messages, messages.map((m) => m.from).lastIndexOf(cardFrom("vote")))) return;
     const option = decision.options.find((o) => o.id === optionId);
     if (!option) return;
+    cancelOpener();
     setPickedOptionId(optionId);
     try {
       await selectDecision({
@@ -1429,7 +1506,7 @@ export default function ChatPage() {
     </>
   );
 
-  if (!isAuthed) {
+  if (!isAuthed || (accountUsername && (!pushNavigationReady || pushTap))) {
     return (
       <div className="chat-page chat-page--loading">
         <p>loading...</p>
@@ -1478,7 +1555,7 @@ export default function ChatPage() {
         </div>
         <HomeComposer
           value={input}
-          onChange={setInput}
+          onChange={onComposerChange}
           onSubmit={handleSubmit}
           disabled={leaving}
           cardRef={homeCardRef}
@@ -1488,7 +1565,7 @@ export default function ChatPage() {
       </div>
 
       <div className={`chat-home-prompts${composerFocused && !leaving ? " chat-home-prompts--away" : ""}`}>
-        <PromptMarquee prompts={PROMPTS} onPick={setInput} hidden={composerFocused || leaving} />
+        <PromptMarquee prompts={PROMPTS} onPick={onComposerChange} hidden={composerFocused || leaving} />
       </div>
     </div>
   );
@@ -1584,6 +1661,18 @@ export default function ChatPage() {
             );
           })}
 
+          {pushChatLoading && <p className="chat-winding-down" role="status">loading messages…</p>}
+
+          {permissionCard.ask && permissionFriend && (
+            <Day2PermissionCard
+              friend={permissionFriend}
+              variant={permissionCard.ask.variant}
+              answering={permissionCard.answering}
+              answerError={permissionCard.answerError}
+              onAnswer={(result) => void permissionCard.answer(result)}
+            />
+          )}
+
           {stillSending && typingAgents.length === 0 && (
             <div className="chat-winding-down chat-still-sending" role="status">
               still sending
@@ -1614,9 +1703,10 @@ export default function ChatPage() {
       <div className="chat-composer-wrapper">
         <ChatComposer
           value={input}
-          onChange={setInput}
+          onChange={onComposerChange}
+          onCompositionStart={cancelOpener}
           onSubmit={handleSubmit}
-          disabled={creating}
+          disabled={creating || pushChatLoading}
           placeholder="reply to your friends…"
         />
       </div>

@@ -15,4 +15,5 @@ ext {
     cordovaAndroidVersion = '14.0.1'
     // @capacitor-firebase/authentication: bundle the Google sign-in SDKs
     rgcfaIncludeGoogle = true
+    firebaseMessagingVersion = '25.0.1'
 }

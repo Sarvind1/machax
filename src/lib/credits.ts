@@ -21,7 +21,8 @@ export function avgCostMicros(s: { lifetimeSpentMicros: number; messageCount: nu
 }
 
 export function messagesLeft(balanceMicros: number, avg: number): number {
-  return Math.max(0, Math.floor(balanceMicros / avg));
+  // The server accepts a reply whenever the balance is positive and charges it afterward.
+  return balanceMicros > 0 ? Math.max(1, Math.floor(balanceMicros / avg)) : 0;
 }
 
 export type CreditSummary = {

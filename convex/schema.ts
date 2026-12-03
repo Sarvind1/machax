@@ -2,6 +2,10 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
 export const userGender = v.union(v.literal("male"), v.literal("female"), v.literal("neutral"));
+export const day2OpenerVariant = v.union(v.literal("A"), v.literal("B"), v.literal("C"), v.literal("D"));
+export const day2PermissionResult = v.union(
+  v.literal("yes"), v.literal("not_now"), v.literal("system_allow"), v.literal("system_deny"),
+);
 
 export default defineSchema({
   waitlist: defineTable({
@@ -44,6 +48,54 @@ export default defineSchema({
     replyTo: v.optional(v.string()),
     timestamp: v.number(),
   }).index("by_conversation", ["conversationId", "timestamp"]),
+
+  day2Tokens: defineTable({
+    uid: v.string(),
+    token: v.string(),
+    updatedAt: v.number(),
+  }).index("by_token", ["token"]).index("by_uid", ["uid", "updatedAt"]),
+
+  day2Activity: defineTable({
+    uid: v.string(),
+    conversationId: v.id("conversations"),
+    lastUserMessageAt: v.number(),
+    recentUserMessageTimes: v.array(v.number()),
+    dueAt: v.optional(v.number()),
+    pushId: v.optional(v.id("day2Pushes")),
+  }).index("by_uid", ["uid"]).index("by_due", ["dueAt"]),
+
+  day2Pushes: defineTable({
+    uid: v.string(),
+    conversationId: v.id("conversations"),
+    lastUserMessageAt: v.number(),
+    status: v.union(
+      v.literal("queued"), v.literal("sending"), v.literal("sent"),
+      v.literal("canceled"), v.literal("failed"), v.literal("uncertain"),
+    ),
+    tokenId: v.optional(v.id("day2Tokens")),
+    tokenUpdatedAt: v.optional(v.number()),
+    pingFriendId: v.optional(v.string()),
+    pingMessageId: v.optional(v.id("messages")),
+    openerVariant: v.optional(day2OpenerVariant),
+    openerFriendId: v.optional(v.string()),
+    openerText: v.optional(v.string()),
+    attemptedAt: v.optional(v.number()),
+    sentAt: v.optional(v.number()),
+    openedAt: v.optional(v.number()),
+    openerShownAt: v.optional(v.number()),
+    firstUserMessageAt: v.optional(v.number()),
+  }).index("by_uid", ["uid"]).index("by_unanswered_open", ["uid", "firstUserMessageAt", "openedAt"]),
+
+  day2PermissionAsks: defineTable({
+    uid: v.string(),
+    conversationId: v.id("conversations"),
+    friendId: v.string(),
+    variant: v.union(v.literal("P1"), v.literal("P3")),
+    shownAt: v.number(),
+    yesAt: v.optional(v.number()),
+    result: v.optional(day2PermissionResult),
+    answeredAt: v.optional(v.number()),
+  }).index("by_uid", ["uid", "shownAt"]),
 
   users: defineTable({
     username: v.string(),
@@ -223,6 +275,7 @@ export default defineSchema({
     uid: v.string(),
     kind: v.union(
       v.literal("grant"),
+      v.literal("day2_topup"),
       v.literal("charge"),
       v.literal("purchase"),
       v.literal("adjust")

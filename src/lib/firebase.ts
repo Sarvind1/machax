@@ -126,6 +126,9 @@ export function onAuthChange(cb: (u: AuthedUserClient | null) => void): () => vo
 // app user, so nothing keeps looking logged in.
 export async function signOut(): Promise<void> {
   if (Capacitor.isNativePlatform()) {
+    if (Capacitor.getPlatform() === "android") {
+      await import("./push-native").then(({ clearAndroidPushRegistration }) => clearAndroidPushRegistration()).catch(() => {});
+    }
     await FirebaseAuthentication.signOut().catch(() => {});
   }
   clearStoredUser();

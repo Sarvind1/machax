@@ -517,6 +517,7 @@ export async function POST(request: Request) {
         const begun = await convex.mutation(internal.conversations.beginStoryTurn, {
           conversationId: convId,
           username: owner,
+          uid: account?.user.uid,
           startTurns: history.filter((m) => m.from === "user").length + 1,
         });
         if (begun) {

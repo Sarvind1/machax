@@ -1019,6 +1019,51 @@
 .chat-landing-chip:active { transform: translate(2px, 2px); box-shadow: none; }
 .chat-landing-chip:focus-visible { outline: 3px solid var(--mx-bottle); outline-offset: 2px; }
 
+/* A friend asks for notification permission in the chat stream. */
+.chat-day2-permission {
+  align-self: flex-start;
+  width: min(100%, 360px);
+  padding: 12px 14px;
+  border: var(--mx-line-thin);
+  border-radius: 16px;
+  background: #fff;
+  color: var(--mx-ink);
+}
+
+.chat-day2-permission-friend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+}
+
+.chat-day2-permission p { margin: 8px 0; }
+
+.chat-day2-permission-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chat-day2-permission-actions button {
+  min-height: 44px;
+  padding: 4px 14px;
+  border: var(--mx-line-thin);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--mx-ink);
+  font: 700 14px var(--font-body), system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.chat-day2-permission-actions button:first-child {
+  background: var(--mx-bottle);
+  color: var(--mx-chai);
+}
+
+.chat-day2-permission-actions button:focus-visible { outline: 3px solid var(--mx-haldi); outline-offset: 2px; }
+.chat-day2-permission-actions button:disabled { opacity: 0.6; cursor: progress; }
+
 /* ===== HELPLINE CARD (calm: outlined, no shadow) ===== */
 .chat-helpline {
   align-self: center;
