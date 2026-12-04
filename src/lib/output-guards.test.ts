@@ -21,6 +21,8 @@ describe("looksLikeMetaText", () => {
   it("catches the leaked planning from QA", () => {
     expect(looksLikeMetaText("Farhan said HR will say no anyway. I'm Lalitha, organizer. Need new angle: not repeat HR", "Lalitha")).toBe(true);
     expect(looksLikeMetaText("Need one sentence, 10-15 words, Hinglish, no caps… Lalitha: structured, practical", "Lalitha")).toBe(true);
+    expect(looksLikeMetaText("Tanmay's already asking what happened. Add something new: have you talked to the boss directly about it?", "Pradeep")).toBe(true);
+    expect(looksLikeMetaText("Tanmay asked what happened. Next move: pick the one specific thing and tell your boss directly. Which thing is it?", "Pradeep")).toBe(true);
   });
   it("leaves normal replies alone", () => {
     for (const t of [
@@ -28,6 +30,9 @@ describe("looksLikeMetaText", () => {
       "nah don't confront him, just start eating his stuff and see how fast he notices",
       "1.5 lakh on EMI for a bike? buy second hand bro",
       "lalitha is right, ask for it in writing",
+      "tanmay already asked the real question lol. what did he actually do",
+      "you just said he yells. so go to hr",
+      "have you told your boss directly? yes or no. If not, step 1: ask for a 10-minute chat this week.",
     ]) {
       expect(looksLikeMetaText(t, "Lalitha")).toBe(false);
     }

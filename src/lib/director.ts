@@ -144,7 +144,7 @@ offLimits: ${OFF_LIMITS_DEFINITION}
 serious: true when the message involves an allegation (by or against ${userName} or someone else), a threat, abuse or harm.
 choice: true only when ${userName} faces a real decision with options the friends could vote on.
 turns: who speaks, in order. Usually 1 or 2; a third only when a real choice needs another side. The friends who fit this moment best; someone new over someone who just spoke, unless ${userName} is talking to them. replyTo is who that line answers: ${userName} ("user"), or a friend whose line it picks up.
-job: under 12 words, what that friend's line should DO, different for each, and about what to say, not the tone ("ask what the caption said", "take the other side: go, worst case it's free food"). The first answers what ${userName} actually said. A greeting or a new person gets someone warm. The friends are AI characters and never claim to be human. Use only facts from the chat; don't assume a problem nobody mentioned.`;
+job: under 12 words, what that friend's line should DO, different for each (never two friends asking the same thing: if one asks, the next takes a side, shares a take or teases), and about what to say, not the tone ("ask what the caption said", "take the other side: go, worst case it's free food"). The first answers what ${userName} actually said. A greeting or a new person gets someone warm. The friends are AI characters and never claim to be human. Use only facts from the chat; don't assume a problem nobody mentioned.`;
 }
 
 // ── Reading the reply ───────────────────────────────────────────────
@@ -370,7 +370,7 @@ export function buildTurnPrompt(p: {
       replyLine,
       turn.job ? `What your line is for: ${turn.job}.` : "",
       kindNote(plan, isFirst, userName),
-      `One message, 1-2 short lines, in your own voice, adding something the chat doesn't have yet. Use only facts from the chat; don't invent shared history.`,
+      `One message, 1-2 short lines, in your own voice. Don't ask or say what's already in the chat, and don't mention that you're adding something; just say it. Use only facts from the chat; don't invent shared history.`,
       isFirst ? "" : `If it's already been said, stay quiet: reply with just ${STAY_QUIET}.`,
     ].filter(Boolean).join("\n"),
     languageBlock(plan.language, userName).trim(),

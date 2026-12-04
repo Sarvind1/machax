@@ -475,6 +475,9 @@ const META_PATTERNS: RegExp[] = [
   /\b(under|max|maximum|less than|at most|around|keep it)\s+\d+\s+words?\b/i,
   /\bno (caps|capitals|periods|full stops|quotes|emojis?)\b/i,
   /\b(new|different|fresh|my) angle\b/i,
+  /\badd(ing)? (something|anything) (new|different|else)\b/i, // "Add something new: ..."
+  /\b(already|just) (asked|asking|said|saying|covered)\b[^.?!]*[.?!]\s*(so |i'?ll )?add\b/i, // "Tanmay's already asking. Add ..."
+  /(^|[.?!]\s+)(next move|something new|new point|my add(ition)?|different take|plan)\s*:/i, // "Tanmay asked what happened. Next move: ..."
   /\bneed (a|one|some|to add|to say)\b[^.]{0,30}\b(sentence|line|angle|reply|response|take)\b/i,
   /\b(the user|user'?s (message|question)|the prompt|system prompt|my instructions|my character|in character|persona|transcript)\b/i,
   /\b(let me|i should|i'?ll|i will|i need to) (reply|respond|write|draft|keep it|stay in)\b/i,
@@ -937,7 +940,7 @@ export function languageBlock(language: string, userName: string): string {
 
 // Shared by every friend prompt: output format and money.
 export function outputRules(userName: string): string {
-  return `Write ONLY the message you'd send in the group, nothing else: no planning, no notes about length, language, rules or your character, no name label.
+  return `Write ONLY the message you'd send in the group, nothing else: no planning, no notes about length, language, rules, your character, what the others said or what your line is for, no name label.
 Money is in Indian rupees: write ₹, rupees, lakh or crore, never €, $ or £ (unless ${userName} used them).`;
 }
 
